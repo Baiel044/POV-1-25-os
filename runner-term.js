@@ -1,16 +1,17 @@
 /* Терминал симуляторунун интерфейси. Тапшырмалар L.tasks[].check(T) аркылуу
    системанын акыркы абалы боюнча текшерилет (T = TermCore.create(state)). */
 (() => {
+const M = window.M;
 const esc = s => String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
 
 window.RUNNER = {
   mount(el, L, ctx) {
-    el.innerHTML = `<div class="panel"><div class="ph"><span data-r="title">Ubuntu (WSL) терминалы</span><div class="row">
-        <button type="button" class="sm" data-a="clear">Тазалоо</button>
-        <button type="button" class="sm" data-a="reset">Кайра баштоо</button></div></div>
-      <div class="term" role="log" aria-label="Терминал"><div data-r="lines"></div>
-        <div class="inrow"><span class="pr" data-r="pr"></span>&nbsp;<input data-r="in" aria-label="Буйрук" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div></div>
-      ${L.ws.cheat ? `<details class="hint panel" style="padding:10px 14px"><summary>📋 Буйруктардын шпаргалкасы</summary><div class="cheat">${L.ws.cheat}</div></details>` : ''}`;
+    el.innerHTML = `<div class="panel"><div class="ph"><span data-r="title">${M('Ubuntu (WSL) терминалы', 'Терминал Ubuntu (WSL)')}</span><div class="row">
+        <button type="button" class="sm" data-a="clear">${M('Тазалоо', 'Очистить')}</button>
+        <button type="button" class="sm" data-a="reset">${M('Кайра баштоо', 'Начать заново')}</button></div></div>
+      <div class="term" role="log" aria-label="${M('Терминал', 'Терминал')}"><div data-r="lines"></div>
+        <div class="inrow"><span class="pr" data-r="pr"></span>&nbsp;<input data-r="in" aria-label="${M('Буйрук', 'Команда')}" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div></div>
+      ${L.ws.cheat ? `<details class="hint panel" style="padding:10px 14px"><summary>📋 ${M('Буйруктардын шпаргалкасы', 'Шпаргалка по командам')}</summary><div class="cheat">${L.ws.cheat}</div></details>` : ''}`;
     const q = n => el.querySelector(`[data-r="${n}"]`);
     const term = el.querySelector('.term'), lines = q('lines'), inp = q('in');
     let S = ctx.get('state', null) || TermCore.freshState(L.ws.setup);
@@ -21,7 +22,7 @@ window.RUNNER = {
     const prHtml = () => { const p = T.prompt(); return `<span class="pr">${p.user}:<b>${esc(p.path)}</b>$</span>`; };
     const add = html => { screen.push(html); const d = document.createElement('div'); d.className = 'ln'; d.innerHTML = html; lines.append(d); };
     const paint = () => { lines.innerHTML = screen.map(h => `<div class="ln">${h}</div>`).join(''); q('pr').innerHTML = prHtml(); term.scrollTop = term.scrollHeight; };
-    if (!screen.length) screen = [esc(L.ws.motd || 'Ubuntu 24.04 LTS (WSL). "help" – буйруктардын тизмеси.')];
+    if (!screen.length) screen = [esc(L.ws.motd || M('Ubuntu 24.04 LTS (WSL). "help" – буйруктардын тизмеси.', 'Ubuntu 24.04 LTS (WSL). "help" – список команд.'))];
     paint();
 
     function exec(line) {
@@ -43,18 +44,18 @@ window.RUNNER = {
     function openNano(p) {
       const n = T.api.get(p), name = p.split('/').pop();
       const box = document.createElement('div'); box.className = 'nano';
-      box.innerHTML = `<div class="box" role="dialog" aria-label="nano"><div class="hd">GNU nano 7.2 &nbsp; ${esc(T.api.short(p))}${n ? '' : ' (жаңы файл)'}</div>
-        <textarea spellcheck="false" aria-label="Файлдын мазмуну"></textarea>
-        <div class="ft"><span><b>^O</b> Сактоо</span><span><b>^X</b> Чыгуу</span><button type="button" class="sm" data-a="s">Сактоо жана чыгуу</button><button type="button" class="sm" data-a="x">Сактабай чыгуу</button></div></div>`;
+      box.innerHTML = `<div class="box" role="dialog" aria-label="nano"><div class="hd">GNU nano 7.2 &nbsp; ${esc(T.api.short(p))}${n ? '' : M(' (жаңы файл)', ' (новый файл)')}</div>
+        <textarea spellcheck="false" aria-label="${M('Файлдын мазмуну', 'Содержимое файла')}"></textarea>
+        <div class="ft"><span><b>^O</b> ${M('Сактоо', 'Сохранить')}</span><span><b>^X</b> ${M('Чыгуу', 'Выход')}</span><button type="button" class="sm" data-a="s">${M('Сактоо жана чыгуу', 'Сохранить и выйти')}</button><button type="button" class="sm" data-a="x">${M('Сактабай чыгуу', 'Выйти без сохранения')}</button></div></div>`;
       document.body.append(box);
       const ta = box.querySelector('textarea'); ta.value = n ? n.d : ''; ta.focus();
       let saved = !!n, dirty = false;
-      const doSave = () => { T.nanoSave(p, ta.value.endsWith('\n') || !ta.value ? ta.value : ta.value + '\n'); saved = true; dirty = false; save(); add(`<span class="g">[ ${esc(name)}: сакталды ]</span>`); };
+      const doSave = () => { T.nanoSave(p, ta.value.endsWith('\n') || !ta.value ? ta.value : ta.value + '\n'); saved = true; dirty = false; save(); add(`<span class="g">[ ${esc(name)}: ${M('сакталды', 'сохранено')} ]</span>`); };
       const close = () => { box.remove(); inp.focus(); term.scrollTop = term.scrollHeight; };
       ta.addEventListener('input', () => { dirty = true; });
       ta.addEventListener('keydown', e => {
         if (e.ctrlKey && (e.key === 'o' || e.key === 'O' || e.key === 's' || e.key === 'S')) { e.preventDefault(); doSave(); }
-        if (e.ctrlKey && (e.key === 'x' || e.key === 'X')) { e.preventDefault(); if (dirty && confirm('Өзгөртүүлөрдү сактайсызбы?')) doSave(); close(); }
+        if (e.ctrlKey && (e.key === 'x' || e.key === 'X')) { e.preventDefault(); if (dirty && confirm(M('Өзгөртүүлөрдү сактайсызбы?', 'Сохранить изменения?'))) doSave(); close(); }
         if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); }
       });
       box.querySelector('[data-a=s]').onclick = () => { doSave(); close(); };
@@ -80,16 +81,16 @@ window.RUNNER = {
     term.addEventListener('mouseup', () => { if (!getSelection().toString()) inp.focus(); });
     el.querySelector('[data-a=clear]').onclick = () => { screen = []; lines.innerHTML = ''; save(); inp.focus(); };
     el.querySelector('[data-a=reset]').onclick = () => {
-      if (!confirm('Терминалдагы бардык файлдар жана Git тарыхы өчүп, сабак башынан башталат. Улантасызбы?')) return;
-      S = TermCore.freshState(L.ws.setup); T = TermCore.create(S); screen = [esc(L.ws.motd || 'Ubuntu 24.04 LTS (WSL). "help" – буйруктардын тизмеси.')]; hi = 0; save(); paint();
+      if (!confirm(M('Терминалдагы бардык файлдар жана Git тарыхы өчүп, сабак башынан башталат. Улантасызбы?', 'Все файлы и история Git в терминале удалятся, урок начнётся сначала. Продолжить?'))) return;
+      S = TermCore.freshState(L.ws.setup); T = TermCore.create(S); screen = [esc(L.ws.motd || M('Ubuntu 24.04 LTS (WSL). "help" – буйруктардын тизмеси.', 'Ubuntu 24.04 LTS (WSL). "help" – список команд.'))]; hi = 0; save(); paint();
     };
     return {
       async check() {
         const res = {};
         for (const t of L.tasks) {
           let r;
-          try { r = t.check(T); } catch (e) { r = 'Текшерүүдө ката: ' + e.message; }
-          res[t.id] = r === true ? {ok: true, msg: t.okMsg || 'Туура аткарылды'} : {ok: false, msg: String(r)};
+          try { r = t.check(T); } catch (e) { r = M('Текшерүүдө ката: ', 'Ошибка проверки: ') + e.message; }
+          res[t.id] = r === true ? {ok: true, msg: t.okMsg || M('Туура аткарылды', 'Выполнено верно')} : {ok: false, msg: String(r)};
         }
         return res;
       }

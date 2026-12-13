@@ -3,6 +3,7 @@
 (function (G) {
 'use strict';
 const HOME = '/home/student', USER = 'student', HOST = 'pov';
+const M = (k, r) => (G.I18N && G.I18N.L === 'ru' ? r : k);
 const now = () => Date.now();
 const D = (c = {}, m = 0o755) => ({t: 'd', c, m, mt: now()});
 const Fl = (d = '', m = 0o644) => ({t: 'f', d, m, mt: now()});
@@ -55,7 +56,7 @@ function tokenize(line, env) {
   const varAt = (j) => { const m = line.slice(j).match(/^\$(\{(\w+)\}|(\w+))/); if (!m) return null; return {len: m[0].length, val: env[m[2] || m[3]] ?? ''}; };
   while (i < line.length) {
     const ch = line[i];
-    if (ch === "'") { const j = line.indexOf("'", i + 1); if (j < 0) throw new Error('жабылбаган тырмакча \''); if (!cur) cur = {v: '', uq: ''}; cur.v += line.slice(i + 1, j); cur.q = 1; i = j + 1; continue; }
+    if (ch === "'") { const j = line.indexOf("'", i + 1); if (j < 0) throw new Error(M('жабылбаган тырмакча \'', 'незакрытая кавычка \'')); if (!cur) cur = {v: '', uq: ''}; cur.v += line.slice(i + 1, j); cur.q = 1; i = j + 1; continue; }
     if (ch === '"') {
       if (!cur) cur = {v: '', uq: ''}; cur.q = 1; i++;
       while (i < line.length && line[i] !== '"') {
@@ -63,7 +64,7 @@ function tokenize(line, env) {
         if (line[i] === '$') { const v = varAt(i); if (v) { cur.v += v.val; i += v.len; continue; } }
         cur.v += line[i++];
       }
-      if (i >= line.length) throw new Error('жабылбаган тырмакча "');
+      if (i >= line.length) throw new Error(M('жабылбаган тырмакча "', 'незакрытая кавычка "'));
       i++; continue;
     }
     if (ch === '\\') { add(line[i + 1] || '', true); i += 2; continue; }
@@ -177,8 +178,8 @@ function create(S) {
       case 'clone': {
         const url = a[1]; if (!url) { err.push('fatal: You must specify a repository to clone.'); return ret(128); }
         const r = parseRemote(url);
-        if (!r) { err.push(`fatal: repository '${url}' not found\n(Үлгү: https://github.com/ЛОГИН/ЛОГИН.github.io.git)`); return ret(128); }
-        if (r.ssh && !hasKey()) { err.push('git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n(Алгач ssh-keygen менен ачкыч түзүңүз)'); return ret(128); }
+        if (!r) { err.push(`fatal: repository '${url}' not found\n${M('(Үлгү: https://github.com/ЛОГИН/ЛОГИН.github.io.git)', '(Образец: https://github.com/ЛОГИН/ЛОГИН.github.io.git)')}`); return ret(128); }
+        if (r.ssh && !hasKey()) { err.push('git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n' + M('(Алгач ssh-keygen менен ачкыч түзүңүз)', '(Сначала создайте ключ через ssh-keygen)')); return ret(128); }
         const dir = norm(a[2] || r.name), ex = get(dir);
         if (ex && (ex.t !== 'd' || Object.keys(ex.c).length)) { err.push(`fatal: destination path '${a[2] || r.name}' already exists and is not an empty directory.`); return ret(128); }
         if (!G.remotes[r.key]) {
@@ -240,7 +241,7 @@ function create(S) {
         if (!need()) return ret(128);
         const all = a.includes('-a') || a.includes('-am');
         const mi = a.findIndex(x => x === '-m' || x === '-am');
-        if (mi < 0 || a[mi + 1] == null) { err.push('Бул симулятордо билдирүүнү -m менен жазыңыз: git commit -m "Биринчи бет"'); return ret(1); }
+        if (mi < 0 || a[mi + 1] == null) { err.push(M('Бул симулятордо билдирүүнү -m менен жазыңыз: git commit -m "Биринчи бет"', 'В этом симуляторе пишите сообщение через -m: git commit -m "Первая страница"')); return ret(1); }
         if (!G.config['user.name'] || !G.config['user.email']) { err.push('Author identity unknown\n\n*** Please tell me who you are.\n\nRun\n\n  git config --global user.email "you@example.com"\n  git config --global user.name "Your Name"\n\nfatal: unable to auto-detect email address (got \'student@pov.(none)\')'); return ret(128); }
         if (all) { const W = snapWork(root); for (const k of Object.keys(R.index)) { if (k in W) R.index[k] = W[k]; else delete R.index[k]; } }
         const H = headId(R);
@@ -352,8 +353,8 @@ function create(S) {
         if (rt === lt) { o.push('Everything up-to-date'); return ret(); }
         RM.branches[br] = lt;
         o.push(`To ${R.remotes[rname]}`, rt ? `   ${rt}..${lt}  ${br} -> ${br}` : ` * [new branch]      ${br} -> ${br}`);
-        if (!rm.ssh) o.push('(симулятор: GitHub сырсөздүн ордуна токен кабыл алды)');
-        if (rm.name.toLowerCase() === (rm.user + '.github.io').toLowerCase() && br === 'main') o.push(`🌐 GitHub Pages: https://${rm.user.toLowerCase()}.github.io/ (1–2 мүнөттөн кийин жаңыланат)`);
+        if (!rm.ssh) o.push(M('(симулятор: GitHub сырсөздүн ордуна токен кабыл алды)', '(симулятор: GitHub принял токен вместо пароля)'));
+        if (rm.name.toLowerCase() === (rm.user + '.github.io').toLowerCase() && br === 'main') o.push(`🌐 GitHub Pages: https://${rm.user.toLowerCase()}.github.io/ ${M('(1–2 мүнөттөн кийин жаңыланат)', '(обновится через 1–2 минуты)')}`);
         S.flags.pushed = true; if (rm.ssh) S.flags.sshPush = true;
         return ret();
       }
@@ -406,12 +407,12 @@ function create(S) {
 
   const CMDS = {
     help: () => R([
-      'Колдонулуучу буйруктар:',
+      M('Колдонулуучу буйруктар:', 'Доступные команды:'),
       '  pwd ls cd mkdir touch echo cat nano rm rmdir cp mv chmod',
       '  grep find head tail wc sort tree history clear whoami hostname uname date',
       '  ps df free sudo apt ssh-keygen bash ./script.sh wsl git',
-      'Мисалы: ls -la, mkdir -p ~/site/{css,js}, echo "текст" > файл.txt, cat файл | grep сөз',
-      'Жогору/төмөн жебелер – мурунку буйруктар, Tab – атты толуктоо, Ctrl+L – тазалоо.'].join('\n') + '\n'),
+      M('Мисалы: ls -la, mkdir -p ~/site/{css,js}, echo "текст" > файл.txt, cat файл | grep сөз', 'Например: ls -la, mkdir -p ~/site/{css,js}, echo "текст" > file.txt, cat file | grep слово'),
+      M('Жогору/төмөн жебелер – мурунку буйруктар, Tab – атты толуктоо, Ctrl+L – тазалоо.', 'Стрелки вверх/вниз – прошлые команды, Tab – автодополнение, Ctrl+L – очистка.')].join('\n') + '\n'),
     pwd: () => R(S.cwd + '\n'),
     true: () => R(),
     false: () => R('', '', 1),
@@ -475,7 +476,7 @@ function create(S) {
       for (const t of rest) {
         const p = norm(t), n = get(p);
         if (!n) { if (!f.f) err.push(`rm: cannot remove '${t}': No such file or directory`); continue; }
-        if (p === '/' || p === HOME || p === '/home') { err.push(`rm: '${t}' өчүрүүгө болбойт (симулятор коргойт)`); continue; }
+        if (p === '/' || p === HOME || p === '/home') { err.push(`rm: '${t}' ${M('өчүрүүгө болбойт (симулятор коргойт)', 'удалять нельзя (симулятор защищает)')}`); continue; }
         if (n.t === 'd' && !(f.r || f.R)) { err.push(`rm: cannot remove '${t}': Is a directory`); continue; }
         const [d, nm] = parentOf(p); delete get(d).c[nm];
         if (G.repos[p]) delete G.repos[p];
@@ -589,19 +590,19 @@ function create(S) {
     ps: () => R('USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\nroot           1  0.0  0.1 165800 11200 ?        Ss   10:00   0:01 /sbin/init\nroot          94  0.0  0.0   8848  3420 ?        Ss   10:00   0:00 /usr/sbin/cron\nstudent      312  0.0  0.0   9976  5212 pts/0    Ss   10:01   0:00 -bash\nstudent      420  0.0  0.0  11496  3500 pts/0    R+   10:05   0:00 ps aux\n'),
     df: (a) => R(a.includes('-h') ? 'Filesystem      Size  Used Avail Use% Mounted on\n/dev/sdc        251G  4.1G  235G   2% /\ntmpfs           3.9G     0  3.9G   0% /dev/shm\nC:\\             476G  198G  278G  42% /mnt/c\n' : 'Filesystem     1K-blocks    Used Available Use% Mounted on\n/dev/sdc       263174212 4298112 245390752   2% /\n'),
     free: (a) => R(a.includes('-h') ? '               total        used        free      shared  buff/cache   available\nMem:           7.7Gi       612Mi       6.8Gi       3.0Mi       420Mi       7.0Gi\nSwap:          2.0Gi          0B       2.0Gi\n' : '               total        used        free\nMem:         8048120      626688     7119844\n'),
-    wsl: (a) => R(a.includes('--list') || a.includes('-l') ? '  NAME      STATE           VERSION\n* Ubuntu    Running         2\n' : 'Сиз азыр WSL ичиндеги Ubuntu терминалындасыз.\n'),
+    wsl: (a) => R(a.includes('--list') || a.includes('-l') ? '  NAME      STATE           VERSION\n* Ubuntu    Running         2\n' : M('Сиз азыр WSL ичиндеги Ubuntu терминалындасыз.\n', 'Вы сейчас в терминале Ubuntu внутри WSL.\n')),
     sudo: (a, io) => { if (!a.length) return R('', 'usage: sudo command'); return exec(a, {...io, root: true}); },
     apt: (a, io) => {
       const op = a[0];
       if (!op) return R('apt 2.7.14 (amd64)\nUsage: apt [options] command\n  update - update list of available packages\n  install - install packages\n');
-      if ((op === 'update' || op === 'install' || op === 'remove' || op === 'upgrade') && !io.root) return R('', 'E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\nE: Unable to lock directory /var/lib/apt/lists/\nW: Problem unlinking the file /var/cache/apt/pkgcache.bin - RemoveCaches (13: Permission denied)\n(Кеңеш: администратор укугу керек – sudo колдонуңуз)', 100);
+      if ((op === 'update' || op === 'install' || op === 'remove' || op === 'upgrade') && !io.root) return R('', 'E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\nE: Unable to lock directory /var/lib/apt/lists/\nW: Problem unlinking the file /var/cache/apt/pkgcache.bin - RemoveCaches (13: Permission denied)\n' + M('(Кеңеш: администратор укугу керек – sudo колдонуңуз)', '(Подсказка: нужны права администратора – используйте sudo)'), 100);
       if (op === 'update') { S.aptUpdated = true; return R('Hit:1 http://archive.ubuntu.com/ubuntu noble InRelease\nGet:2 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]\nFetched 126 kB in 1s (98.4 kB/s)\nReading package lists... Done\nBuilding dependency tree... Done\nAll packages are up to date.\n'); }
       if (op === 'upgrade') return R('Reading package lists... Done\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n');
       if (op === 'install') {
         const pk = a.slice(1).filter(x => !x.startsWith('-')); const out = [], err = [];
         for (const p of pk) {
           if (S.pkgs.includes(p)) { out.push(`${p} is already the newest version.`); continue; }
-          if (!S.aptUpdated || !PKGS[p]) { err.push(`E: Unable to locate package ${p}` + (!S.aptUpdated ? '\n(Кеңеш: алгач sudo apt update аткарыңыз)' : '')); continue; }
+          if (!S.aptUpdated || !PKGS[p]) { err.push(`E: Unable to locate package ${p}` + (!S.aptUpdated ? M('\n(Кеңеш: алгач sudo apt update аткарыңыз)', '\n(Подсказка: сначала выполните sudo apt update)') : '')); continue; }
           S.pkgs.push(p); out.push('Reading package lists... Done', `The following NEW packages will be installed:\n  ${p}`, `Get:1 http://archive.ubuntu.com/ubuntu noble/universe amd64 ${p} amd64 ${PKGS[p]} [47.8 kB]`, `Setting up ${p} (${PKGS[p]}) ...`);
         }
         return R(out.length ? out.join('\n') + '\n' : '', err.join('\n'), err.length ? 100 : 0);
@@ -616,17 +617,17 @@ function create(S) {
       if (!get(dir)) { mkdirp(dir); get(dir).m = 0o700; }
       const c = a.includes('-C') ? a[a.indexOf('-C') + 1] : USER + '@' + HOST;
       const rnd = Array.from({length: 43}, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'[Math.floor(Math.random() * 64)]).join('');
-      write(dir + '/' + name, `-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\n(жашыруун ачкыч – эч кимге бербеңиз!)\n-----END OPENSSH PRIVATE KEY-----\n`); get(dir + '/' + name).m = 0o600;
+      write(dir + '/' + name, `-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\n${M('(жашыруун ачкыч – эч кимге бербеңиз!)', '(секретный ключ – никому не передавайте!)')}\n-----END OPENSSH PRIVATE KEY-----\n`); get(dir + '/' + name).m = 0o600;
       write(dir + '/' + name + '.pub', `ssh-${t === 'rsa' ? 'rsa' : 'ed25519'} AAAAC3NzaC1lZDI1NTE5AAAAI${rnd} ${c}\n`); get(dir + '/' + name + '.pub').m = 0o644;
       return R(`Generating public/private ${t} key pair.\nEnter file in which to save the key (${dir}/${name}): [Enter]\nEnter passphrase (empty for no passphrase): [Enter]\nYour identification has been saved in ${dir}/${name}\nYour public key has been saved in ${dir}/${name}.pub\nThe key fingerprint is:\nSHA256:${rnd.slice(0, 43)} ${c}\n`);
     },
-    nano: (a) => { if (!a[0]) return R('', 'nano: файлдын атын жазыңыз: nano index.html'); const p = norm(a[0]), n = get(p); if (n && n.t === 'd') return R('', `nano: ${a[0]} is a directory`); if (!get(parentOf(p)[0])) return R('', `nano: ${a[0]}: No such file or directory`); return {out: '', err: '', code: 0, nano: p}; },
-    vim: () => R('', 'vim бул симулятордо жок – nano колдонуңуз.', 127),
-    code: () => R('', 'VS Code бул симулятордо ачылбайт – nano колдонуңуз.', 127),
-    bash: (a, io) => a[0] ? runScript(norm(a[0]), a[0], io) : R('', 'bash: интерактивдүү режим жок, скрипттин атын жазыңыз: bash start.sh'),
+    nano: (a) => { if (!a[0]) return R('', M('nano: файлдын атын жазыңыз: nano index.html', 'nano: укажите имя файла: nano index.html')); const p = norm(a[0]), n = get(p); if (n && n.t === 'd') return R('', `nano: ${a[0]} is a directory`); if (!get(parentOf(p)[0])) return R('', `nano: ${a[0]}: No such file or directory`); return {out: '', err: '', code: 0, nano: p}; },
+    vim: () => R('', M('vim бул симулятордо жок – nano колдонуңуз.', 'vim нет в этом симуляторе – используйте nano.'), 127),
+    code: () => R('', M('VS Code бул симулятордо ачылбайт – nano колдонуңуз.', 'VS Code не открывается в симуляторе – используйте nano.'), 127),
+    bash: (a, io) => a[0] ? runScript(norm(a[0]), a[0], io) : R('', M('bash: интерактивдүү режим жок, скрипттин атын жазыңыз: bash start.sh', 'bash: интерактивного режима нет, укажите скрипт: bash start.sh')),
     sh: (a, io) => CMDS.bash(a, io),
-    man: (a) => R(a[0] ? `${a[0]} – кыскача: ${a[0]} --help же "help" буйругун колдонуңуз.\n` : 'What manual page do you want?\n'),
-    exit: () => R('logout (симулятор терминалы жабылбайт)\n'),
+    man: (a) => R(a[0] ? M(`${a[0]} – кыскача: ${a[0]} --help же "help" буйругун колдонуңуз.\n`, `${a[0]} – кратко: используйте ${a[0]} --help или команду "help".\n`) : 'What manual page do you want?\n'),
+    exit: () => R(M('logout (симулятор терминалы жабылбайт)\n', 'logout (терминал симулятора не закрывается)\n')),
     git: (a) => git(a),
     ll: (a, io) => CMDS.ls(['-la', ...a], io)
   };
@@ -635,7 +636,7 @@ function create(S) {
     const n = get(p);
     if (!n) return R('', `bash: ${label}: No such file or directory`, 127);
     if (n.t === 'd') return R('', `bash: ${label}: Is a directory`, 126);
-    if (depth > 4) return R('', 'bash: өтө терең чакыруу', 1);
+    if (depth > 4) return R('', M('bash: өтө терең чакыруу', 'bash: слишком глубокий вызов'), 1);
     depth++;
     let out = '', err = [];
     for (const ln of n.d.split('\n')) {
@@ -653,7 +654,7 @@ function create(S) {
       const p = norm(cmd), n = get(p);
       if (!n) return R('', `bash: ${cmd}: No such file or directory`, 127);
       if (n.t === 'd') return R('', `bash: ${cmd}: Is a directory`, 126);
-      if (!(n.m & 0o100)) return R('', `bash: ${cmd}: Permission denied\n(Кеңеш: chmod +x ${cmd.split('/').pop()})`, 126);
+      if (!(n.m & 0o100)) return R('', `bash: ${cmd}: Permission denied\n${M('(Кеңеш: chmod +x ', '(Подсказка: chmod +x ')}${cmd.split('/').pop()})`, 126);
       return runScript(p, cmd, io);
     }
     const f = CMDS[cmd];
@@ -683,7 +684,7 @@ function create(S) {
   function runLine(line, inScript) {
     const res = [];
     let toks;
-    try { toks = tokenize(line, env()); } catch (e) { return [{t: 'err', s: 'bash: синтаксис катасы: ' + e.message}]; }
+    try { toks = tokenize(line, env()); } catch (e) { return [{t: 'err', s: M('bash: синтаксис катасы: ', 'bash: синтаксическая ошибка: ') + e.message}]; }
     toks = toks.flatMap(expandWord);
     // буйруктардын тизмеги: ; && || боюнча
     const chains = []; let cur = [], sep = null;
@@ -710,7 +711,7 @@ function create(S) {
         if (!argv.length) { res.push({t: 'err', s: 'bash: syntax error'}); return res; }
         r = exec(argv, {stdin, root: false, piped: k < pipes.length - 1 || redir.length > 0});
         if (r.clear) res.push({t: 'clear'});
-        if (r.nano) { if (inScript) res.push({t: 'err', s: 'nano скрипттин ичинде иштебейт'}); else res.push({t: 'nano', s: r.nano}); }
+        if (r.nano) { if (inScript) res.push({t: 'err', s: M('nano скрипттин ичинде иштебейт', 'nano не работает внутри скрипта')}); else res.push({t: 'nano', s: r.nano}); }
         if (r.err) res.push({t: 'err', s: r.err});
         for (const [op, f] of redir) {
           const e = write(norm(f), r.out, op === '>>');
